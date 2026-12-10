@@ -39,14 +39,22 @@ async function fetchProfileFromSupabase(userId: string): Promise<{
 
   const { data: profileRow, error: profileError } = await supabase
     .from('profiles')
-    .select('id, email, full_name, role, is_active, departments(name)')
+    .select('id, email, full_name, role, is_active')
     .eq('id', userId)
-    .single()
+    .maybeSingle()
 
-  if (profileError || !profileRow) {
+  if (profileError) {
     return {
       profile: null,
-      error: 'Account profile not found in database. Contact HOD or Admin to provision your profile.',
+      error: `Profile lookup failed: ${profileError.message}`,
+    }
+  }
+
+  if (!profileRow) {
+    return {
+      profile: null,
+      error:
+        'Account profile not found in public.profiles for this Auth user. Run the profile SQL in Supabase SQL Editor.',
     }
   }
 
@@ -85,18 +93,13 @@ async function fetchProfileFromSupabase(userId: string): Promise<{
     designation = facultyRow?.designation
   }
 
-  const deptRelation = profileRow.departments as { name?: string } | { name?: string }[] | null
-  const departmentName = Array.isArray(deptRelation)
-    ? deptRelation[0]?.name
-    : deptRelation?.name
-
   return {
     profile: {
       id: profileRow.id,
       email: profileRow.email,
       fullName: profileRow.full_name,
       role,
-      department: departmentName || COLLEGE_CONFIG.department,
+      department: COLLEGE_CONFIG.department,
       designation:
         designation ||
         (role === 'hod'
@@ -123,31 +126,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true
 
     const initSession = async () => {
-      const {
-        data: { session },
-      } = await client.auth.getSession()
+      try {
+        const {
+          data: { session },
+        } = await client.auth.getSession()
 
-      if (session?.user && mounted) {
-        const { profile } = await fetchProfileFromSupabase(session.user.id)
-        if (mounted) {
-          setUser(profile)
+        if (session?.user && mounted) {
+          const { profile } = await fetchProfileFromSupabase(session.user.id)
+          if (mounted && profile) {
+            setUser(profile)
+          }
         }
+      } finally {
+        if (mounted) setIsLoading(false)
       }
-      if (mounted) setIsLoading(false)
     }
 
     void initSession()
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) {
+    } = client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
         if (mounted) setUser(null)
         return
       }
-      void fetchProfileFromSupabase(session.user.id).then(({ profile }) => {
-        if (mounted) setUser(profile)
-      })
+      if (!session?.user) {
+        return
+      }
+      if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        // Defer outside the auth lock callback to prevent Supabase client deadlock
+        const uid = session.user.id
+        setTimeout(() => {
+          if (!mounted) return
+          void fetchProfileFromSupabase(uid).then(({ profile }) => {
+            if (mounted && profile) {
+              setUser(profile)
+            }
+          })
+        }, 0)
+      }
     })
 
     return () => {

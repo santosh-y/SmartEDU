@@ -31,6 +31,7 @@ interface HodStats {
 
 export function HodDashboardPage() {
   const { user } = useAuth()
+  const [dataMode, setDataMode] = useState<'real' | 'demo'>('real')
   const [stats, setStats] = useState<HodStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -73,17 +74,17 @@ export function HodDashboardPage() {
             .from('academic_submissions')
             .select('*', { count: 'exact', head: true })
             .eq('status', 'submitted')
-            .eq('is_demo', false),
+            .eq('is_demo', dataMode === 'demo'),
           supabase
             .from('performance_predictions')
             .select('*', { count: 'exact', head: true })
             .eq('risk_level', 'High Risk')
-            .eq('is_demo', false),
+            .eq('is_demo', dataMode === 'demo'),
           supabase
             .from('faculty_interventions')
             .select('*', { count: 'exact', head: true })
             .in('status', ['Pending', 'In Progress'])
-            .eq('is_demo', false),
+            .eq('is_demo', dataMode === 'demo'),
           supabase.from('subjects').select('*', { count: 'exact', head: true }),
         ])
 
@@ -111,7 +112,7 @@ export function HodDashboardPage() {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [dataMode])
 
   return (
     <div className="space-y-6">
@@ -123,9 +124,35 @@ export function HodDashboardPage() {
             · {COLLEGE_CONFIG.department}.
           </p>
         </div>
-        <Badge variant="default" className="self-start sm:self-auto">
-          HOD · Full Department Control
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+            <button
+              type="button"
+              onClick={() => setDataMode('real')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
+                dataMode === 'real'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Real Data
+            </button>
+            <button
+              type="button"
+              onClick={() => setDataMode('demo')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
+                dataMode === 'demo'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Demo Data
+            </button>
+          </div>
+          <Badge variant={dataMode === 'demo' ? 'warning' : 'default'}>
+            {dataMode === 'demo' ? 'DEMO DATA VIEW' : 'HOD · Full Department Control'}
+          </Badge>
+        </div>
       </div>
 
       {error && (

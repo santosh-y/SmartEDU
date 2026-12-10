@@ -7,6 +7,7 @@ import {
   Loader2,
   Lock,
   Save,
+  Search,
   Send,
   Upload,
   X,
@@ -77,6 +78,7 @@ export function AcademicEntryPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [studentSearch, setStudentSearch] = useState('')
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
 
   const selectedAssignment = useMemo(
@@ -122,8 +124,6 @@ export function AcademicEntryPage() {
     setError(null)
     setSuccess(null)
 
-    const semNum = selectedAssignment.semesters?.semester_number
-
     const [credRes, gradeRes, subRes, stuRes, recRes] = await Promise.all([
       supabase
         .from('subject_credits')
@@ -141,7 +141,6 @@ export function AcademicEntryPage() {
         .from('students')
         .select('id, usn, full_name')
         .eq('section_id', selectedAssignment.section_id)
-        .eq('current_semester', semNum ?? 1)
         .eq('academic_status', 'active')
         .eq('is_demo', false)
         .order('usn'),
@@ -196,6 +195,14 @@ export function AcademicEntryPage() {
   }, [loadClassRecords])
 
   const isLocked = submission?.status === 'approved' || submission?.status === 'submitted'
+
+  const displayedRows = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter(
+      (r) => r.usn.toLowerCase().includes(q) || r.fullName.toLowerCase().includes(q),
+    )
+  }, [rows, studentSearch])
 
   const updateRow = (studentId: string, field: keyof StudentEntryRow, value: string) => {
     setRows((prev) =>
@@ -629,16 +636,28 @@ export function AcademicEntryPage() {
 
       {/* Entry Table */}
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            Section Students ({rows.length})
-          </CardTitle>
-          <CardDescription>
-            Max Limits — Internal: {subjectLimits?.max_internal_marks ?? 50} · Assignment:{' '}
-            {subjectLimits?.max_assignment_marks ?? 0} · External:{' '}
-            {subjectLimits?.max_external_marks ?? 50} · Total:{' '}
-            {subjectLimits?.max_total_marks ?? 100}
-          </CardDescription>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">
+              Section Students ({displayedRows.length}
+              {studentSearch.trim() ? ` of ${rows.length}` : ''})
+            </CardTitle>
+            <CardDescription>
+              Max Limits — Internal: {subjectLimits?.max_internal_marks ?? 50} · Assignment:{' '}
+              {subjectLimits?.max_assignment_marks ?? 0} · External:{' '}
+              {subjectLimits?.max_external_marks ?? 50} · Total:{' '}
+              {subjectLimits?.max_total_marks ?? 100}
+            </CardDescription>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-3" />
+            <Input
+              placeholder="Find student by USN or name..."
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
         </CardHeader>
         <CardContent>
           {loadingClass ? (
@@ -685,7 +704,7 @@ export function AcademicEntryPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {rows.map((row) => {
+                    {displayedRows.map((row) => {
                       const cond = row.classesConducted === '' ? null : Number(row.classesConducted)
                       const att = row.classesAttended === '' ? null : Number(row.classesAttended)
                       const absent = cond != null && att != null && cond >= att ? cond - att : null

@@ -7,6 +7,7 @@ export interface PdfReportOptions {
   academicYear: string
   semester: string
   section: string
+  dataSource?: 'REAL ACADEMIC DATA' | 'DEMO DATA (SYNTHETIC)'
   columns: string[]
   rows: (string | number)[][]
   filename: string
@@ -35,8 +36,9 @@ export function generatePdfReport(options: PdfReportOptions): void {
 
   doc.setFontSize(9)
   doc.setFont('helvetica', 'normal')
+  const sourceLabel = options.dataSource ?? 'REAL ACADEMIC DATA'
   doc.text(
-    `Data Source: REAL ACADEMIC DATA   |   Academic Year: ${options.academicYear}   |   Semester: ${options.semester}   |   Section: ${options.section}   |   Generated: ${generatedDate}`,
+    `Data Source: ${sourceLabel}   |   Academic Year: ${options.academicYear}   |   Semester: ${options.semester}   |   Section: ${options.section}   |   Generated: ${generatedDate}`,
     40,
     96,
   )

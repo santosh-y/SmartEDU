@@ -16,6 +16,7 @@ type RecordsTab = 'subjects' | 'sgpa' | 'backlogs'
 export function AcademicRecordsPage() {
   const { user } = useAuth()
   const [activeTab, setActiveTab] = useState<RecordsTab>('subjects')
+  const [dataMode, setDataMode] = useState<'real' | 'demo'>('real')
   const [subjectRecords, setSubjectRecords] = useState<Record<string, unknown>[]>([])
   const [semesterRecords, setSemesterRecords] = useState<Record<string, unknown>[]>([])
   const [gradingConfig, setGradingConfig] = useState<GradingConfiguration | null>(null)
@@ -38,7 +39,7 @@ export function AcademicRecordsPage() {
         .select(
           '*, students(usn, full_name), subjects(subject_code, subject_name), semesters(semester_number, label), sections(name)',
         )
-        .eq('is_demo', false)
+        .eq('is_demo', dataMode === 'demo')
         .order('created_at', { ascending: false })
         .limit(250),
       supabase
@@ -46,7 +47,7 @@ export function AcademicRecordsPage() {
         .select(
           '*, students(usn, full_name), semesters(semester_number, label), sections(name), academic_years(year_label)',
         )
-        .eq('is_demo', false)
+        .eq('is_demo', dataMode === 'demo')
         .order('created_at', { ascending: false })
         .limit(250),
       supabase.from('grading_configurations').select('*').maybeSingle(),
@@ -57,7 +58,7 @@ export function AcademicRecordsPage() {
     setSemesterRecords((semRes.data as Record<string, unknown>[] | null) ?? [])
     setGradingConfig((gradeRes.data as GradingConfiguration | null) ?? null)
     setLoading(false)
-  }, [])
+  }, [dataMode])
 
   useEffect(() => {
     void loadData()
@@ -116,14 +117,41 @@ export function AcademicRecordsPage() {
           </p>
         </div>
 
-        {user?.role === 'hod' && (
-          <Link to="/grading-config">
-            <Button variant="outline" size="sm">
-              <Settings className="h-4 w-4" />
-              Grading Configuration
-            </Button>
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+            <button
+              type="button"
+              onClick={() => setDataMode('real')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
+                dataMode === 'real'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Real Data
+            </button>
+            <button
+              type="button"
+              onClick={() => setDataMode('demo')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
+                dataMode === 'demo'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Demo Data
+            </button>
+          </div>
+          {dataMode === 'demo' && <Badge variant="warning">DEMO DATA</Badge>}
+          {user?.role === 'hod' && (
+            <Link to="/grading-config">
+              <Button variant="outline" size="sm">
+                <Settings className="h-4 w-4" />
+                Grading Configuration
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
       {(!gradingConfig || !gradingConfig.is_verified) && (

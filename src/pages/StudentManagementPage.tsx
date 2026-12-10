@@ -11,6 +11,7 @@ import {
   Loader2,
   Plus,
   Search,
+  Trash2,
   Upload,
   UserX,
   UserCheck,
@@ -84,8 +85,10 @@ export function StudentManagementPage() {
     academic_status: 'active',
   })
 
-  // Confirm status toggle modal
+  // Confirm status toggle & delete modals
   const [confirmStudent, setConfirmStudent] = useState<StudentRow | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<StudentRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [importing, setImporting] = useState(false)
 
   const loadData = useCallback(async () => {
@@ -331,6 +334,34 @@ export function StudentManagementPage() {
       updatedValues: { academic_status: nextStatus },
     })
     setSuccess(`Student ${student.usn} marked as ${nextStatus}.`)
+    await loadData()
+  }
+
+  const handleDeleteStudent = async (student: StudentRow) => {
+    if (!supabase || !user) return
+    setDeleting(true)
+    setError(null)
+    setSuccess(null)
+
+    const { error: delErr } = await supabase.from('students').delete().eq('id', student.id)
+
+    setDeleting(false)
+    setDeleteTarget(null)
+
+    if (delErr) {
+      setError(`Unable to delete student ${student.usn}: ${delErr.message}`)
+      return
+    }
+
+    await recordAuditLog({
+      actorProfileId: user.id,
+      actorRole: user.role,
+      action: 'STUDENT_DELETED',
+      entityType: 'students',
+      entityId: student.id,
+      previousValues: { usn: student.usn, full_name: student.full_name },
+    })
+    setSuccess(`Deleted student ${student.full_name} (${student.usn}) permanently.`)
     await loadData()
   }
 
@@ -692,10 +723,18 @@ export function StudentManagementPage() {
                             onClick={() => setConfirmStudent(stu)}
                           >
                             {stu.academic_status === 'active' ? (
-                              <UserX className="h-4 w-4 text-destructive" />
+                              <UserX className="h-4 w-4 text-amber-600" />
                             ) : (
                               <UserCheck className="h-4 w-4 text-emerald-600" />
                             )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Delete Student Permanently"
+                            onClick={() => setDeleteTarget(stu)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         </td>
                       </tr>
@@ -924,6 +963,36 @@ export function StudentManagementPage() {
                 onClick={() => handleToggleStatus(confirmStudent)}
               >
                 Confirm
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Confirm Permanent Delete Dialog */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-sm shadow-lg">
+            <CardHeader>
+              <CardTitle className="text-base text-destructive">
+                Delete Student Permanently?
+              </CardTitle>
+              <CardDescription>
+                This will permanently remove <strong>{deleteTarget.full_name}</strong> (
+                <span className="font-mono">{deleteTarget.usn}</span>) and their linked academic
+                records. This action cannot be undone.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={deleting}
+                onClick={() => handleDeleteStudent(deleteTarget)}
+              >
+                {deleting ? 'Deleting...' : 'Delete Permanently'}
               </Button>
             </CardContent>
           </Card>

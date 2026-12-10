@@ -43,6 +43,7 @@ export function ReportsPage() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [dataMode, setDataMode] = useState<'real' | 'demo'>('real')
 
   const loadData = useCallback(async () => {
     if (!supabase) {
@@ -53,6 +54,8 @@ export function ReportsPage() {
     setLoading(true)
     setError(null)
 
+    const isDemoMode = dataMode === 'demo'
+
     const [yrRes, secRes, acadRes, subRes, riskRes, intRes, assignRes] = await Promise.all([
       supabase.from('academic_years').select('*').order('year_label', { ascending: false }),
       supabase.from('sections').select('*').order('name'),
@@ -62,20 +65,20 @@ export function ReportsPage() {
           '*, students(usn, full_name), semesters(semester_number, label), sections(name), academic_years(year_label)',
         )
         .eq('is_approved', true)
-        .eq('is_demo', false),
+        .eq('is_demo', isDemoMode),
       supabase
         .from('student_subject_records')
         .select(
           '*, students(usn, full_name), subjects(subject_code, subject_name), semesters(semester_number, label), sections(name)',
         )
         .eq('is_approved', true)
-        .eq('is_demo', false),
+        .eq('is_demo', isDemoMode),
       role === 'admin'
         ? Promise.resolve({ data: [] })
         : supabase
             .from('performance_predictions')
             .select('*, students(usn, full_name, section_id), semesters(semester_number, label)')
-            .eq('is_demo', false),
+            .eq('is_demo', isDemoMode),
       role === 'admin'
         ? Promise.resolve({ data: [] })
         : supabase
@@ -83,7 +86,7 @@ export function ReportsPage() {
             .select(
               '*, students(usn, full_name), faculty(full_name), semesters(semester_number, label), sections(name)',
             )
-            .eq('is_demo', false),
+            .eq('is_demo', isDemoMode),
       supabase
         .from('faculty_assignments')
         .select(
@@ -101,7 +104,7 @@ export function ReportsPage() {
     setIntRows((intRes.data as Record<string, unknown>[] | null) ?? [])
     setAssignRows((assignRes.data as Record<string, unknown>[] | null) ?? [])
     setLoading(false)
-  }, [role])
+  }, [role, dataMode])
 
   useEffect(() => {
     void loadData()
@@ -335,9 +338,10 @@ export function ReportsPage() {
       academicYear: yearLabel,
       semester: semLabel,
       section: secLabel,
+      dataSource: dataMode === 'demo' ? 'DEMO DATA (SYNTHETIC)' : 'REAL ACADEMIC DATA',
       columns: previewTable.columns,
       rows: previewTable.rows,
-      filename: `smartedu_${reportType}_${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `smartedu_${dataMode}_${reportType}_${new Date().toISOString().slice(0, 10)}.pdf`,
     })
     await logReportExport('pdf')
   }
@@ -357,7 +361,7 @@ export function ReportsPage() {
     XLSX.utils.book_append_sheet(wb, ws, 'Report')
     XLSX.writeFile(
       wb,
-      `smartedu_${reportType}_${new Date().toISOString().slice(0, 10)}.${format}`,
+      `smartedu_${dataMode}_${reportType}_${new Date().toISOString().slice(0, 10)}.${format}`,
     )
     await logReportExport(format)
   }
@@ -366,13 +370,44 @@ export function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Reports & Exports</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Reports & Exports
+            {dataMode === 'demo' && (
+              <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                DEMO DATA
+              </span>
+            )}
+          </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Generate role-permitted PDF, CSV, and Excel reports from approved academic records.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+            <button
+              type="button"
+              onClick={() => setDataMode('real')}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                dataMode === 'real'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Real Data
+            </button>
+            <button
+              type="button"
+              onClick={() => setDataMode('demo')}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                dataMode === 'demo'
+                  ? 'bg-amber-500 text-white shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Demo Data
+            </button>
+          </div>
           <Button variant="outline" size="sm" onClick={() => handleExportSheet('csv')}>
             <Download className="h-4 w-4" />
             Export CSV

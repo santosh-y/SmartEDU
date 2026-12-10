@@ -97,7 +97,7 @@ export const NAV_ITEMS: NavItem[] = [
     title: 'Academic Data Entry',
     path: '/academic-entry',
     icon: ClipboardEdit,
-    roles: ['faculty'],
+    roles: ['faculty', 'hod'],
     group: 'Academics',
   },
   {

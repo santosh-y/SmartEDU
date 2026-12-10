@@ -183,7 +183,7 @@ export default function App() {
               <Route
                 path="/academic-entry"
                 element={
-                  <RequireRole roles={['faculty']}>
+                  <RequireRole roles={['faculty', 'hod']}>
                     <AcademicEntryPage />
                   </RequireRole>
                 }

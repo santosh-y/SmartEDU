@@ -95,6 +95,7 @@ export function InterventionsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [dataMode, setDataMode] = useState<'real' | 'demo'>('real')
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('')
@@ -143,30 +144,32 @@ export function InterventionsPage() {
     setLoading(true)
     setError(null)
 
+    const isDemoMode = dataMode === 'demo'
+
     const [intRes, stuRes, facRes, yrRes, semRes, secRes, predRes, acadRes] = await Promise.all([
       supabase
         .from('faculty_interventions')
         .select(
           '*, students(usn, full_name, current_semester), faculty(id, faculty_code, full_name, official_email, profile_id), semesters(semester_number, label), sections(name), academic_years(year_label)',
         )
-        .eq('is_demo', false)
+        .eq('is_demo', isDemoMode)
         .order('created_at', { ascending: false }),
       supabase
         .from('students')
         .select('*, sections(name)')
         .eq('academic_status', 'active')
-        .eq('is_demo', false)
+        .eq('is_demo', isDemoMode)
         .order('usn'),
       supabase.from('faculty').select('*').eq('account_status', 'active').order('full_name'),
       supabase.from('academic_years').select('*').order('year_label', { ascending: false }),
       supabase.from('semesters').select('*').order('semester_number'),
       supabase.from('sections').select('*').order('name'),
-      supabase.from('performance_predictions').select('student_id, risk_level').eq('is_demo', false),
+      supabase.from('performance_predictions').select('student_id, risk_level').eq('is_demo', isDemoMode),
       supabase
         .from('student_academic_records')
         .select('student_id, avg_attendance, backlog_count')
         .eq('is_approved', true)
-        .eq('is_demo', false),
+        .eq('is_demo', isDemoMode),
     ])
 
     if (intRes.error) setError(intRes.error.message)
@@ -189,7 +192,7 @@ export function InterventionsPage() {
     setCSectionId((prev) => prev || loadedSecs[0]?.id || '')
     if (user?.facultyId) setCFacultyId((prev) => prev || user.facultyId || '')
     setLoading(false)
-  }, [user?.facultyId])
+  }, [user?.facultyId, dataMode])
 
   useEffect(() => {
     void loadData()
@@ -316,7 +319,7 @@ export function InterventionsPage() {
         follow_up_date: cFollowUp || null,
         status: 'Pending',
         created_by: user.id,
-        is_demo: false,
+        is_demo: dataMode === 'demo',
       })
       .select('id')
       .single()
@@ -448,16 +451,53 @@ export function InterventionsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Student Support & Faculty Interventions
+            {dataMode === 'demo' && (
+              <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                DEMO DATA
+              </span>
+            )}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Track academic counselling, remedial classes, follow-ups, and support outcomes.
           </p>
         </div>
 
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Create Intervention
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setDataMode('real')
+                setCStudentId('')
+              }}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                dataMode === 'real'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Real Data
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDataMode('demo')
+                setCStudentId('')
+              }}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                dataMode === 'demo'
+                  ? 'bg-amber-500 text-white shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Demo Data
+            </button>
+          </div>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Create Intervention
+          </Button>
+        </div>
       </div>
 
       {error && (
